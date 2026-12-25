@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roomchat-mobile-pwa-v7-direct-room-entry';
+const CACHE_NAME = 'roomchat-mobile-pwa-v8-network-first';
 const APP_SHELL = [
   '/roomchat/',
   '/roomchat/index.html',
@@ -66,15 +66,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network first, so a new deployment never runs against stale JS or CSS.
+  // The cache is only the offline fallback.
   if (['script', 'style', 'image', 'font'].includes(request.destination)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(url.pathname);
-      const network = fetch(request).then((response) => {
-        if (response.ok) cache.put(url.pathname, response.clone());
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(url.pathname, response.clone());
         return response;
-      }).catch(() => cached);
-      return cached || network;
+      } catch (_) {
+        return (await cache.match(url.pathname)) || Response.error();
+      }
     })());
   }
 });

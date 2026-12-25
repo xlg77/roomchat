@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, GIPHY_API_KEY } from './config.js?v=20261128-direct-room-entry-v1';
 import { initSocial, renderMentions, mentionsName } from './social.js?v=20261128-direct-room-entry-v1';
 import { ensureFont, fontStack } from './fonts.js?v=20261128-direct-room-entry-v1';
