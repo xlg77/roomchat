@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, GIPHY_API_KEY } from './config.js?v=20261128-direct-room-entry-v1';
 import { initSocial, renderMentions, mentionsName } from './social.js?v=20261128-direct-room-entry-v1';
+import { initFeatures } from './features.js?v=1';
 import { ensureFont, fontStack } from './fonts.js?v=20261128-direct-room-entry-v1';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -117,6 +118,7 @@ const state = {
   profiles: new Map(), messageSearchQuery: '', messageSearchDate: '', soundEnabled: true, notificationHistory: [], messageReactions: new Map(), replyTarget: null, pinnedMessageIds: new Set(), unreadRoomMessages: 0, newMessageDividerId: null, typingLastSentAt: 0, typingClearTimer: 0,
 };
 let social = null;
+let features = null;
 let aiConversationId = null;
 let aiMessages = [];
 let aiConversations = [];
@@ -508,6 +510,7 @@ function renderRoomLists() {
     }
     const desktop = document.createElement('button');
     desktop.type = 'button';
+    desktop.dataset.roomId = room.id;
     desktop.className = `room-item${state.room?.id === room.id ? ' active' : ''}${room.is_featured ? ' featured' : ''}${room.parent_id ? ' child-room' : ''}`;
     desktop.setAttribute('aria-current', state.room?.id === room.id ? 'page' : 'false');
     const number = document.createElement('span');
@@ -538,6 +541,7 @@ function renderRoomLists() {
 
     const mobile = document.createElement('button');
     mobile.type = 'button';
+    mobile.dataset.roomId = room.id;
     mobile.className = `mobile-room-chip${state.room?.id === room.id ? ' active' : ''}${room.is_featured ? ' featured' : ''}${room.parent_id ? ' child-room' : ''}`;
     if (room.image_path) {
       const icon = document.createElement('span');
@@ -548,6 +552,7 @@ function renderRoomLists() {
     mobile.addEventListener('click', () => switchRoom(room));
     ui.mobileRoomList.append(mobile);
   });
+  features?.paintUnread();
 }
 function roomImageUrl(room) {
   return room?.image_path ? supabase.storage.from('room-icons').getPublicUrl(room.image_path).data.publicUrl : '';
@@ -613,6 +618,12 @@ function updateRoomHeading(room) {
   ui.childRoomButton.hidden = Boolean(room.parent_id || guideRoom);
   ui.roomDelete.hidden = !(canManageRoom(room) && !room.is_featured);
   renderRoomLists();
+}
+function updateMessage(message) {
+  const index = state.messages.findIndex((item) => String(item.id) === String(message?.id));
+  if (index < 0) return;
+  state.messages[index] = { ...state.messages[index], ...message };
+  renderMessages();
 }
 function removeMessage(messageId) {
   const id = String(messageId ?? '');
@@ -1400,7 +1411,8 @@ async function subscribeCurrentRoom(request) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `room_id=eq.${room.id}` }, (payload) => {
       if (payload.eventType === 'DELETE') removeMessage(payload.old?.id);
       else if (payload.new) {
-        addMessage(payload.new);
+        if (payload.eventType === 'UPDATE') updateMessage(payload.new);
+        else addMessage(payload.new);
         if (payload.eventType === 'INSERT' && !isOwnMessage(payload.new)) {
           if (state.notifications) notifyIncoming(payload.new);
         }
@@ -1541,7 +1553,7 @@ async function switchRoom(room) {
     const pageSize = 1000;
     for (let offset = 0; ; offset += pageSize) {
       const page = await supabase.from('messages')
-        .select('id,room_id,nickname,content,image_path,created_at,user_id,guest_session_id,is_verified,edited_at,reply_to')
+        .select('id,room_id,nickname,content,image_path,created_at,user_id,guest_session_id,is_verified,edited_at,reply_to,extra_image_paths')
         .eq('room_id', room.id).order('created_at', { ascending: true }).range(offset, offset + pageSize - 1);
       if (page.error) { error = page.error; break; }
       data.push(...(page.data || []));
@@ -1549,7 +1561,7 @@ async function switchRoom(room) {
     }
   } else {
     const result = await supabase.from('messages')
-      .select('id,room_id,nickname,content,image_path,created_at,user_id,guest_session_id,is_verified,edited_at,reply_to')
+      .select('id,room_id,nickname,content,image_path,created_at,user_id,guest_session_id,is_verified,edited_at,reply_to,extra_image_paths')
       .eq('room_id', room.id).order('created_at', { ascending: true }).limit(30);
     data = result.data || [];
     error = result.error;
@@ -1569,6 +1581,7 @@ async function switchRoom(room) {
   if (request !== state.roomRequest) return;
   renderMessages();
   if (state.nickname) await subscribeCurrentRoom(request);
+  features?.roomChanged(room);
   if (ui.adminPanelDialog.open) renderAdminPanel();
 }
 // Native Android overlay bridge: the native room picker calls this API.
@@ -1964,6 +1977,11 @@ async function sendMessage(event) {
     if (error) throw error;
     const inserted = normalizeRpcRow(data);
     if (inserted) addMessage(inserted);
+    features?.sendSucceeded();
+    if (inserted && image && state.attachmentKind !== 'video') {
+      try { await features?.attachExtras(inserted); }
+      catch (extraError) { showToast(errorText(extraError, '추가 사진을 보내지 못했어요.')); }
+    }
     if (roomAiPrompt) {
       const aiRoomId = state.room.id;
       const startedAt = Date.now();
@@ -2023,6 +2041,7 @@ async function sendMessage(event) {
     clearAttachment();
   } catch (error) {
     if (imagePath) await supabase.storage.from('chat-images').remove([imagePath]).catch(() => {});
+    features?.sendFailed();
     showToast(errorText(error, '전송하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.'));
   } finally {
     ui.send.classList.remove('sending');
@@ -2397,6 +2416,7 @@ function clearAttachment() {
   ui.preview.hidden = true;
   ui.imageFile.value = '';
   ui.videoFile.value = '';
+  features?.clearExtras();
 }
 async function removeImages(paths) {
   const usable = [...new Set((paths || []).filter((path) => typeof path === 'string' && path.length))];
@@ -3221,8 +3241,8 @@ function setupEvents() {
   ui.messageInput.addEventListener('click', updateMentionSuggestions);
   ui.messageInput.addEventListener('blur', () => window.setTimeout(closeMentionPopup, 120));
   ui.mentionPopup.addEventListener('mousedown', (event) => event.preventDefault());
-  ui.imageFile.addEventListener('change', (event) => { chooseAttachment(event.target.files?.[0], 'image'); event.target.value = ''; });
-  ui.videoFile.addEventListener('change', (event) => { chooseAttachment(event.target.files?.[0], 'video'); event.target.value = ''; });
+  ui.imageFile.addEventListener('change', (event) => { const files = [...(event.target.files || [])]; chooseAttachment(files[0], 'image'); features?.chooseFiles(files); event.target.value = ''; });
+  ui.videoFile.addEventListener('change', (event) => { features?.clearExtras(); chooseAttachment(event.target.files?.[0], 'video'); event.target.value = ''; });
   ui.removeAttachment.addEventListener('click', clearAttachment);
   ui.messageInput.addEventListener('paste', (event) => {
     const items = [...(event.clipboardData?.items || [])];
@@ -3405,6 +3425,10 @@ async function boot() {
 social = initSocial({
   supabase, state, showToast, errorText, avatarPublicUrl, paintAvatar, makeAvatar, applyAvatars,
   makeAvatarBlob, notifyUser, getMentionNames, showNicknameDialog,
+});
+features = initFeatures({
+  supabase, state, showToast, errorText, guestSessionId, guestToken,
+  isOwnMessage, canManageRoom, roomOwnerToken, addMessage, updateMessage,
 });
 let appLoadingHidden = false;
 function hideAppLoading() {

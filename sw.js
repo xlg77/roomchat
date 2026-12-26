@@ -1,10 +1,12 @@
-const CACHE_NAME = 'roomchat-mobile-pwa-v8-network-first';
+const CACHE_NAME = 'roomchat-mobile-pwa-v9-push';
 const APP_SHELL = [
   '/roomchat/',
   '/roomchat/index.html',
   '/roomchat/manifest.webmanifest',
   '/roomchat/styles.css',
   '/roomchat/app.js',
+  '/roomchat/features.js',
+  '/roomchat/features.css',
   '/roomchat/soundboard.js',
   '/roomchat/floating-chat.js',
   '/roomchat/pwa-mobile.js',
@@ -80,6 +82,17 @@ self.addEventListener('fetch', (event) => {
       }
     })());
   }
+});
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch (_) {}
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // An open, visible tab already shows the message.
+    if (windows.some((client) => client.visibilityState === 'visible')) return;
+    await self.registration.showNotification(data.title || 'RoomChat', { body: data.body || '', icon: '/roomchat/icon.svg', data: { url: data.url || './' } });
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in app.js social.js soundboard.js fonts.js config.js; do
+          for file in app.js features.js social.js soundboard.js fonts.js config.js; do
             node --input-type=module --check < "$file"
           done
           if ! cmp -s index.html 404.html; then

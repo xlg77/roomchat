@@ -1,0 +1,13 @@
+.rcx-dialog .modal-card{display:flex;flex-direction:column;gap:8px;max-height:80dvh;overflow-y:auto}
+.rcx-row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rcx-report{border:1px solid #94a3b855;border-radius:12px;padding:10px;text-align:left;overflow-wrap:anywhere}
+.rcx-notice{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:4px 12px;padding:8px 12px;border-radius:12px;background:#3b82f61a;font-size:13px;overflow-wrap:anywhere;flex:none}
+.rcx-notice[hidden],.rcx-retry[hidden],.rcx-extras[hidden],.message-row[hidden]{display:none!important}
+.rcx-notice button,.rcx-retry button,.rcx-chip{min-height:32px;padding:4px 10px;flex:none;width:auto;margin:0}
+.rcx-retry{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 10px;color:#dc2626;font-size:13px}
+.rcx-extras{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0}
+.rcx-chip{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #94a3b8;border-radius:999px;background:transparent;color:inherit}
+.rcx-poll{display:flex;flex-direction:column;gap:6px;margin-top:6px;max-width:360px}
+.rcx-option{min-height:40px;padding:8px 12px;text-align:left;border:1px solid #60a5fa;border-radius:10px;color:inherit;background:linear-gradient(to right,#3b82f633 var(--share,0%),transparent var(--share,0%));overflow-wrap:anywhere}
+.rcx-unread::after{content:"";display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#ef4444;flex:none}
+@media(max-width:700px){.message-tools{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px}.message-tools>*{flex:none}.message-tools .keyboard-hint{display:none}}
