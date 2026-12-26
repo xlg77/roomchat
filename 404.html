@@ -10,6 +10,7 @@
   <link rel="icon" href="/roomchat/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/roomchat/manifest.webmanifest" />
   <link rel="stylesheet" href="/roomchat/styles.css?v=20261128-direct-room-entry-v1" />
+  <link rel="stylesheet" href="/roomchat/features.css?v=1" />
   <link rel="stylesheet" href="/roomchat/target-cursor.css?v=20261128-direct-room-entry-v1" />
   <style>.mobile-overlay-download{display:none;text-decoration:none}.desktop-app-download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}@media(max-width:700px){.mobile-overlay-download{display:inline-flex;align-items:center;justify-content:center}.desktop-app-download{display:none}}</style>
   <title>RoomChat — 실시간 채팅 커뮤니티</title>
@@ -156,7 +157,7 @@
           <button id="cancel-reply" type="button" aria-label="답글 취소">×</button>
         </div>
         <form id="message-form" class="composer">
-          <label class="attach-button" for="image-file" title="이미지 파일 선택" aria-label="이미지 파일 선택"><span aria-hidden="true">＋</span><input id="image-file" type="file" accept="image/*" hidden /></label>
+          <label class="attach-button" for="image-file" title="이미지 파일 선택" aria-label="이미지 파일 선택"><span aria-hidden="true">＋</span><input id="image-file" type="file" accept="image/*" multiple hidden /></label>
           <label class="attach-button video-attach-button" for="video-file" title="동영상 파일 선택" aria-label="동영상 파일 선택"><span aria-hidden="true">▶</span><input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden /></label>
           <button id="gif-button" class="attach-button gif-button" type="button" title="GIF 검색" aria-label="GIF 검색">GIF</button>
           <button id="soundboard-button" class="attach-button soundboard-button" type="button" title="MyInstants 사운드보드" aria-label="사운드보드 열기">♪</button>
