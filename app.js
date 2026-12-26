@@ -3241,19 +3241,20 @@ function setupEvents() {
   ui.messageInput.addEventListener('click', updateMentionSuggestions);
   ui.messageInput.addEventListener('blur', () => window.setTimeout(closeMentionPopup, 120));
   ui.mentionPopup.addEventListener('mousedown', (event) => event.preventDefault());
-  ui.imageFile.addEventListener('change', (event) => { const files = [...(event.target.files || [])]; chooseAttachment(files[0], 'image'); features?.chooseFiles(files); event.target.value = ''; });
+  ui.imageFile.addEventListener('change', (event) => { const files = [...(event.target.files || [])]; features?.addImages(files); event.target.value = ''; });
   ui.videoFile.addEventListener('change', (event) => { features?.clearExtras(); chooseAttachment(event.target.files?.[0], 'video'); event.target.value = ''; });
   ui.removeAttachment.addEventListener('click', clearAttachment);
   ui.messageInput.addEventListener('paste', (event) => {
     const items = [...(event.clipboardData?.items || [])];
-    const file = items.find((item) => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
-    if (file) { event.preventDefault(); chooseAttachment(file); showToast('붙여넣은 이미지를 첨부했어요.'); }
+    const files = items.filter((item) => item.kind === 'file' && item.type.startsWith('image/')).map((item) => item.getAsFile()).filter(Boolean);
+    if (files.length) { event.preventDefault(); showToast('붙여넣은 이미지를 첨부했어요.'); features?.addImages(files); }
   });
   ui.messages.addEventListener('dragover', (event) => event.preventDefault());
   ui.messages.addEventListener('drop', (event) => {
     event.preventDefault();
     const files = [...(event.dataTransfer?.files || [])];
-    const media = files.find((file) => file.type.startsWith('image/')) || files.find((file) => ['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type));
+    if (files.some((file) => file.type.startsWith('image/'))) return features?.addImages(files);
+    const media = files.find((file) => ['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type));
     if (media) chooseAttachment(media);
   });
   document.querySelectorAll('[data-account-mode]').forEach((button) => button.addEventListener('click', () => setAccountMode(button.dataset.accountMode)));
@@ -3428,7 +3429,7 @@ social = initSocial({
 });
 features = initFeatures({
   supabase, state, showToast, errorText, guestSessionId, guestToken,
-  isOwnMessage, canManageRoom, roomOwnerToken, addMessage, updateMessage,
+  chooseAttachment, isOwnMessage, canManageRoom, roomOwnerToken, addMessage, updateMessage,
 });
 let appLoadingHidden = false;
 function hideAppLoading() {
