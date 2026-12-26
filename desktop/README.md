@@ -18,7 +18,7 @@ npm install
 npm run dist
 ```
 
-설치 파일은 `dist/RoomChat-Setup-1.0.0.exe`로 생성됩니다. GitHub Actions의 **Build RoomChat Windows app** 워크플로도 같은 설치 파일을 빌드해 GitHub Release에 게시합니다.
+설치 파일은 `dist/RoomChat-Setup-<package.json의 version>.exe`로 생성됩니다. GitHub Actions의 **Build RoomChat Windows app** 워크플로도 같은 설치 파일을 빌드해 GitHub Release에 게시합니다.
 
 ## 동작 방식과 보안
 

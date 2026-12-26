@@ -51,14 +51,14 @@ async function hmacIp(ip: string): Promise<string> {
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function allowRequest(request: Request, bucket: "register" | "login" | "recovery"): Promise<boolean> {
+async function allowRequest(request: Request, bucket: "register" | "login" | "recovery" | "password_change"): Promise<boolean> {
   // Cloudflare overwrites this header at the edge; never trust caller-controlled X-Forwarded-For.
   const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown-client";
   const { data, error } = await admin.rpc("roomchat_consume_rate_limit", {
     p_key_hash: await hmacIp(ip),
     p_bucket: bucket,
-    p_limit: bucket === "register" ? 5 : bucket === "recovery" ? 5 : 20,
-    p_window_seconds: bucket === "register" ? 3600 : bucket === "recovery" ? 3600 : 600,
+    p_limit: bucket === "register" || bucket === "recovery" ? 5 : 20,
+    p_window_seconds: bucket === "register" || bucket === "recovery" ? 3600 : 600,
   });
   if (error) throw error;
   return data === true;
@@ -101,7 +101,7 @@ Deno.serve(async (request: Request) => {
       if (authError || !authData.user) {
         return jsonResponse({ error: "로그인한 계정에서만 비밀번호를 변경할 수 있습니다." }, 401, origin);
       }
-      if (!await allowRequest(request, "recovery")) {
+      if (!await allowRequest(request, "password_change")) {
         return jsonResponse({ error: "비밀번호 변경 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." }, 429, origin);
       }
       const { error: passwordError } = await admin.auth.admin.updateUserById(authData.user.id, { password });
@@ -291,3 +291,4 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요." }, 500, origin);
   }
 });
+
