@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
   await Promise.all((list ?? []).map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify({ title, body: body.slice(0, 120), url }), { TTL: 3600 });
+        JSON.stringify({ title, body: body.slice(0, 120), url }), { TTL: 86400, urgency: "high" });
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       if (status === 404 || status === 410) await db.from("roomchat_push_subscriptions").delete().eq("endpoint", s.endpoint);

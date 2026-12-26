@@ -177,10 +177,15 @@ export function initFeatures(ctx) {
     extraList.hidden = !extras.length;
     extraList.replaceChildren(...extras.map((file, i) => button(`${file.name || '사진'} ×`, () => { extras.splice(i, 1); paintExtras(); }, 'rcx-chip')));
   }
-  function chooseFiles(files) {
+  // Picker, paste and drop all add to what is already attached.
+  function addImages(files) {
     const images = [...files].filter((f) => IMAGE_TYPES[f.type]);
-    if (images.length > MAX_IMAGES) showToast(`이미지는 최대 ${MAX_IMAGES}장까지 보낼 수 있어요.`);
-    extras = images.slice(1, MAX_IMAGES).filter((f) => f.size <= 8 * 1024 * 1024);
+    const usable = images.filter((f) => f.size <= 8 * 1024 * 1024);
+    if (usable.length < images.length) showToast('이미지는 8MB 이하만 보낼 수 있어요.');
+    if (!usable.length) return;
+    if (!state.attachment || state.attachmentKind !== 'image') { extras = []; ctx.chooseAttachment(usable.shift(), 'image'); }
+    if (extras.length + usable.length > MAX_IMAGES - 1) showToast(`이미지는 최대 ${MAX_IMAGES}장까지 보낼 수 있어요.`);
+    extras = extras.concat(usable).slice(0, MAX_IMAGES - 1);
     paintExtras();
   }
   async function attachExtras(message) {
@@ -283,7 +288,7 @@ export function initFeatures(ctx) {
 
   let syncedUser = null;
   return {
-    chooseFiles,
+    addImages,
     clearExtras() { extras = []; paintExtras(); },
     attachExtras,
     sendFailed() { retry.hidden = false; },
