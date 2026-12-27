@@ -26,7 +26,9 @@ shoot() {
   adb shell input tap 834 276        # room picker
   sleep 8
   adb exec-out screencap -p > shots/$2-rooms.png
+  adb logcat -b crash -d > shots/$2-crash.txt; adb logcat -b crash -c
   adb uninstall $PKG
 }
 
 shoot android-overlay/app/build/outputs/apk/debug/app-debug.apk new 838 170
+shoot released.apk released 214 340
