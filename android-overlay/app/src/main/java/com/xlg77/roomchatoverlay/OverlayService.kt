@@ -162,7 +162,9 @@ class OverlayService : Service() {
                 android.widget.Toast.makeText(this, "채팅방 목록을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", android.widget.Toast.LENGTH_SHORT).show()
                 return@evaluateJavascript
             }
-            AlertDialog.Builder(this)
+            // A service has no activity window, so the dialog must be an overlay window itself.
+            val themed = android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            val picker = AlertDialog.Builder(themed)
                 .setTitle("연결할 채팅방")
                 .setItems(names.toTypedArray()) { _, which ->
                     val selectedId = org.json.JSONObject.quote(ids[which])
@@ -178,7 +180,9 @@ class OverlayService : Service() {
                     )
                 }
                 .setNegativeButton("취소", null)
-                .show()
+                .create()
+            picker.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            picker.show()
         }
     }
 
