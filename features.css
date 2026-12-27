@@ -34,3 +34,4 @@
 }
 .rcx-row .rcx-room-open{flex:1 1 0;min-width:0;text-align:left;overflow-wrap:anywhere}
 .rcx-row .rcx-room-star{flex:none;width:48px}
+.rcx-row+.rcx-row{margin-top:6px}
