@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -31,53 +32,39 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(18, 83, 170)
+        // Same colour as the web header, so the app looks like the website.
+        val pageColor = android.graphics.Color.rgb(232, 248, 255)
+        window.statusBarColor = pageColor
         window.navigationBarColor = android.graphics.Color.BLACK
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(android.graphics.Color.rgb(245, 249, 255))
+            setBackgroundColor(pageColor)
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(12))
-            setBackgroundColor(android.graphics.Color.rgb(25, 105, 210))
+        // Android 15 draws apps behind the system bars and the keyboard.
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val area = insets.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+                )
+                view.setPadding(area.left, area.top, area.right, area.bottom)
+                WindowInsets.CONSUMED
+            }
         }
-        header.addView(TextView(this).apply {
-            text = "RoomChat"
-            textSize = 23f
-            setTextColor(android.graphics.Color.WHITE)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        header.addView(TextView(this).apply {
-            text = "친구들과 대화하고, 다른 앱 위에서도 채팅하세요."
-            textSize = 12f
-            setTextColor(android.graphics.Color.rgb(225, 239, 255))
-            setPadding(0, dp(3), 0, 0)
-        })
-        root.addView(header)
 
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(7))
-            setBackgroundColor(android.graphics.Color.WHITE)
-        }
-        overlayStatus = TextView(this).apply {
-            textSize = 12f
-            setTextColor(android.graphics.Color.rgb(75, 85, 100))
-            text = "오버레이가 꺼져 있습니다."
-            setPadding(dp(4), 0, dp(4), dp(7))
-        }
-        controls.addView(overlayStatus)
+        // One slim row for the APK-only overlay controls; everything else is the web page.
+        overlayStatus = TextView(this)
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            setPadding(dp(6), 0, dp(6), 0)
         }
-        buttonRow.addView(makeButton("오버레이 켜기") { startOverlayFlow() }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        buttonRow.addView(makeButton("권한 설정") { requestOverlayPermission() }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        buttonRow.addView(makeButton("끄기") { stopOverlay() }, LinearLayout.LayoutParams(0, dp(42), 0.65f))
-        controls.addView(buttonRow)
-        root.addView(controls)
+        fun size() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32))
+        buttonRow.addView(makeButton("오버레이 켜기") { startOverlayFlow() }, size())
+        buttonRow.addView(makeButton("끄기") { stopOverlay() }, size())
+        root.addView(buttonRow)
 
         roomChatWebView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -129,6 +116,13 @@ class MainActivity : Activity() {
             text = label
             textSize = 12f
             isAllCaps = false
+            background = null
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(10), 0, dp(10), 0)
+            setTextColor(android.graphics.Color.rgb(25, 105, 210))
             setOnClickListener { action() }
         }
 

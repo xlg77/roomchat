@@ -28,6 +28,8 @@ jobs:
       - name: Build unified RoomChat APK
         run: gradle -p android-overlay :app:assembleDebug
       - name: Publish APK release
+        # Branch builds only check that the app compiles; only main replaces the download.
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: roomchat-android-v1.1.0
