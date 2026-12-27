@@ -2953,7 +2953,11 @@ async function refreshIdentity() {
 function setupEvents() {
   ui.nicknameForm.addEventListener('submit', (event) => { event.preventDefault(); setNickname(ui.nicknameInput.value); });
   ui.nicknameButton.addEventListener('click', () => { navigatePath(routeBase() + 'profile'); if (state.user) social?.openProfile(state.user.id); else showNicknameDialog(); });
-  $('#sidebar-account-settings')?.addEventListener('click', () => { navigatePath(routeBase() + 'settings'); ui.nicknameButton.click(); });
+  for (const id of ['#sidebar-account-settings', '#mobile-account-settings']) $(id)?.addEventListener('click', () => { navigatePath(routeBase() + 'settings'); ui.nicknameButton.click(); });
+  $('#mobile-tools-toggle')?.addEventListener('click', (event) => {
+    const open = document.querySelector('.message-tools').classList.toggle('mobile-open');
+    event.currentTarget.setAttribute('aria-expanded', String(open));
+  });
   $('#nickname-close')?.addEventListener('click', () => ui.nicknameDialog.close());
   ui.accountOpen.addEventListener('click', () => { navigatePath(routeBase() + 'log-in'); ui.nicknameDialog.close(); showAccountDialog(); });
   ui.accountPasswordChangeOpen.addEventListener('click', () => {

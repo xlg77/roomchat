@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roomchat-mobile-pwa-v9-push';
+const CACHE_NAME = 'roomchat-mobile-pwa-v10-mobile-layout';
 const APP_SHELL = [
   '/roomchat/',
   '/roomchat/index.html',
@@ -8,7 +8,6 @@ const APP_SHELL = [
   '/roomchat/features.js',
   '/roomchat/features.css',
   '/roomchat/soundboard.js',
-  '/roomchat/floating-chat.js',
   '/roomchat/pwa-mobile.js',
   '/roomchat/target-cursor.css',
   '/roomchat/target-cursor.js',
