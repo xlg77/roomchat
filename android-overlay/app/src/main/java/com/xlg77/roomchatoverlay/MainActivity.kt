@@ -186,7 +186,9 @@ class MainActivity : Activity() {
             }
             requestCodeFilePicker -> {
                 val result = if (resultCode == RESULT_OK) {
-                    data?.data?.let { arrayOf(it) }
+                    // Multiple selection arrives in clipData, a single file in data.
+                    data?.clipData?.let { clip -> Array(clip.itemCount) { clip.getItemAt(it).uri } }
+                        ?: data?.data?.let { arrayOf(it) }
                 } else null
                 pendingFileCallback?.onReceiveValue(result)
                 pendingFileCallback = null
