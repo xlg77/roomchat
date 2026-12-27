@@ -202,7 +202,8 @@ class OverlayService : Service() {
             .chat-panel{display:flex!important;position:relative!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:rgba(112,112,112,.84)!important;overflow:hidden!important}
             .chat-panel>:not(#message-list):not(.composer-wrap){display:none!important}
             #message-list{display:block!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding:3px 7px!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important}
-            .message-item{max-width:100%!important;margin:0 0 2px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+            .message-row>.admin-action,.message-row>button,.message-reactions,.rcx-notice,.rcx-retry{display:none!important}
+            .message-row{max-width:100%!important;margin:0 0 2px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
             .message-content{overflow-wrap:anywhere!important;word-break:normal!important}
             .composer-wrap{display:block!important;flex:0 0 auto!important;margin:0!important;padding:4px!important;background:rgba(220,220,220,.94)!important;border-top:1px solid rgba(255,255,255,.6)!important}
             .composer{display:flex!important;gap:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
