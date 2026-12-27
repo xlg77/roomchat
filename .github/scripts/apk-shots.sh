@@ -20,7 +20,13 @@ shoot() {
   adb shell input tap 102 610        # the R button
   sleep 30
   adb exec-out screencap -p > shots/$2-panel.png
+  adb shell input tap 900 360        # close the nickname dialog
+  sleep 10
+  adb exec-out screencap -p > shots/$2-chat.png
+  adb shell input tap 834 276        # room picker
+  sleep 8
+  adb exec-out screencap -p > shots/$2-rooms.png
   adb uninstall $PKG
 }
-shoot released.apk released 214 340
+
 shoot android-overlay/app/build/outputs/apk/debug/app-debug.apk new 838 170
