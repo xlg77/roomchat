@@ -18,16 +18,19 @@
 .message-tools.mobile-open{display:flex!important;flex-wrap:wrap;gap:6px;max-height:40dvh;overflow-y:auto}
 .message-tools .keyboard-hint{display:none}
 }
-@media(max-width:480px){
-.topbar{padding:0 8px!important;gap:4px}
-.top-actions{gap:3px!important}
-.top-actions>*{min-width:30px!important;width:auto!important;padding:0 5px!important;flex:none!important}
-.top-actions .connection-state{min-width:8px!important;padding:0!important}
-.room-context{min-width:0;flex:1 1 auto;overflow:hidden}
-}
-@media(max-width:480px){
-.topbar .top-actions{width:auto!important;max-width:none!important;min-width:max-content!important;flex:0 0 auto!important;overflow:visible!important;margin-left:auto}
-.topbar .channel-heading{flex:1 1 0!important;min-width:0!important;overflow:hidden}
+@media(max-width:760px){
+.topbar{flex-wrap:wrap!important;height:auto!important;min-height:52px;flex:none!important;padding:4px 8px!important;gap:4px!important}
+.topbar .channel-heading{flex:1 1 96px!important;min-width:96px!important;overflow:hidden}
 .channel-heading .current-room-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.topbar .top-actions{flex:0 1 auto!important;flex-wrap:wrap!important;justify-content:flex-end;width:auto!important;min-width:0!important;max-width:100%!important;overflow:visible!important;margin-left:auto;gap:3px!important}
+.top-actions>*{min-width:30px!important;width:auto!important;padding:0 5px!important;flex:none!important}
+.top-actions>[hidden]{display:none!important}
+.top-actions .connection-state{min-width:8px!important;padding:0!important}
+.message-tools.mobile-open .mobile-only-tool{display:inline-flex!important}
 }
-@media(max-width:360px){.channel-heading .child-room-create{display:none!important}.top-actions .presence-tool{display:none!important}}
+@media(max-width:760px) and (max-height:500px){
+.message-tools.mobile-open{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;flex:none}
+.message-tools.mobile-open>*{flex:none}
+}
+.rcx-row .rcx-room-open{flex:1 1 0;min-width:0;text-align:left;overflow-wrap:anywhere}
+.rcx-row .rcx-room-star{flex:none;width:48px}
