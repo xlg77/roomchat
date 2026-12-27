@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, GIPHY_API_KEY } from './config.js?v=20261128-direct-room-entry-v1';
 import { initSocial, renderMentions, mentionsName } from './social.js?v=20261128-direct-room-entry-v1';
-import { initFeatures } from './features.js?v=1';
+import { initFeatures } from './features.js?v=2';
 import { ensureFont, fontStack } from './fonts.js?v=20261128-direct-room-entry-v1';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -446,14 +446,14 @@ function isGuideRoom(room) { return Boolean(room?.is_featured && room.name === G
 function updateComposerAvailability() {
   const guide = isGuideRoom(state.room);
   ui.messageInput.disabled = guide;
-  ui.messageInput.placeholder = guide ? '안내 채널에서는 메시지를 보낼 수 없어요.' : '메시지를 입력하세요…';
+  ui.messageInput.placeholder = guide ? '안내 채널 · 전송 불가' : '메시지를 입력하세요…';
   ui.send.disabled = guide || ui.send.classList.contains('sending');
   ui.imageFile.disabled = guide;
   ui.gifButton.disabled = guide;
   const imageButton = ui.messageForm.querySelector('label[for="image-file"]');
   if (imageButton) imageButton.hidden = guide;
   const footnote = ui.messageForm.parentElement.querySelector('.composer-foot span');
-  if (footnote) footnote.textContent = guide ? '안내 전용 채널 · 메시지 전송 불가' : 'Enter 전송 · Shift + Enter 줄바꿈';
+  if (footnote) footnote.textContent = guide ? '안내 전용 채널 · 메시지 전송 불가' : usesTouchKeyboard() ? 'Enter 줄바꿈 · 전송 버튼으로 보내기' : 'Enter 전송 · Shift + Enter 줄바꿈';
 }
 const ROOM_ORDER_KEY = 'roomchat:room-order:v1';
 function savedRoomOrder() {
@@ -1234,6 +1234,7 @@ function renderMessages() {
   loadAvatars(filteredMessages.map((message) => message.user_id));
 }
 function addMessage(message) {
+  if (message?.room_id && message.room_id !== state.room?.id) return;
   if (state.messages.some((item) => String(item.id) === String(message.id))) return;
   const nearBottom = ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 80;
   const incoming = !isOwnMessage(message);
@@ -1256,6 +1257,41 @@ function addMessage(message) {
   if (nearBottom || isOwnMessage(message)) { ui.messages.scrollTop = ui.messages.scrollHeight; clearUnreadRoomMessages(); }
   if (ui.adminPanelDialog.open) renderAdminPanel();
 }
+let resyncing = false;
+async function resyncMessages() {
+  const room = state.room;
+  const request = state.roomRequest;
+  if (!room || resyncing || !state.roomChannel || !navigator.onLine) return;
+  resyncing = true;
+  const startedWith = new Set(state.messages.map((message) => String(message.id)));
+  const limit = room.unlimited_messages ? 200 : 30;
+  try {
+    const { data, error } = await supabase.from('messages')
+      .select('id,room_id,nickname,content,image_path,created_at,user_id,guest_session_id,is_verified,edited_at,reply_to,extra_image_paths')
+      .eq('room_id', room.id).order('created_at', { ascending: false }).limit(limit);
+    if (error || !data || request !== state.roomRequest) return;
+    const fetched = new Map(data.map((message) => [String(message.id), message]));
+    const oldest = data.length < limit ? 0 : Date.parse(data[data.length - 1].created_at);
+    for (const message of [...state.messages]) {
+      const id = String(message.id);
+      if (!fetched.has(id)) {
+        // Only drop rows that existed before the query and fall inside the fetched window.
+        if (startedWith.has(id) && Date.parse(message.created_at) >= oldest) removeMessage(id);
+      } else if (fetched.get(id).edited_at !== message.edited_at) updateMessage(fetched.get(id));
+    }
+    for (const message of data.reverse()) addMessage(message);
+  } finally {
+    resyncing = false;
+  }
+}
+function keepRoomFresh() {
+  if (document.hidden || !state.roomChannel) return;
+  if (navigator.onLine && state.roomChannel.state === 'joined') setConnection(true);
+  resyncMessages().catch(() => {});
+}
+window.setInterval(keepRoomFresh, 20000);
+document.addEventListener('visibilitychange', keepRoomFresh);
+window.addEventListener('online', () => window.setTimeout(keepRoomFresh, 2000));
 function normalizeRpcRow(data) { return Array.isArray(data) ? data[0] : data; }
 async function loadRooms() {
   const fetchRooms = (columns) => supabase.from('rooms').select(columns)
@@ -1472,6 +1508,7 @@ async function subscribeCurrentRoom(request) {
       if (request !== state.roomRequest) return;
       if (status === 'SUBSCRIBED') {
         setConnection(true);
+        resyncMessages().catch(() => {});
         const active = await trackActiveMember(room.id, request);
         if (!active || request !== state.roomRequest) return;
         const { error } = await channel.track(presencePayload());
@@ -1669,6 +1706,20 @@ async function createRoom(name, parentRoomId = null, unlimitedMessages = false) 
   await switchRoom(room);
   showToast(`“${room.name}” 방을 만들었어요. 이 탭에서 방 운영 권한을 유지해요.`);
 }
+const GUEST_NAME_KEY = 'roomchat-guest-name';
+function rememberGuestName(name) { try { localStorage.setItem(GUEST_NAME_KEY, name); } catch { /* optional */ } }
+function savedGuestName() { try { return localStorage.getItem(GUEST_NAME_KEY) || ''; } catch { return ''; } }
+// Returns the guest's server nickname, re-registering the saved one if the 12h session expired.
+async function restoreGuest() {
+  const ids = { p_guest_session_id: guestSessionId, p_guest_token: guestToken };
+  let { data, error } = await supabase.rpc('roomchat_refresh_guest', ids);
+  if (error && String(error.message || '').includes('만료') && savedGuestName()) {
+    ({ data, error } = await supabase.rpc('roomchat_claim_guest_nickname', { ...ids, p_requested: savedGuestName() }));
+  }
+  if (error) throw error;
+  if (data) rememberGuestName(data);
+  return data || '';
+}
 async function setNickname(name) {
   const cleanName = name.trim().replace(/\s+/gu, ' ');
   if (!cleanName) return;
@@ -1683,6 +1734,7 @@ async function setNickname(name) {
     });
     if (error) return showToast(errorText(error, '게스트 닉네임을 저장하지 못했어요.'));
     result = data;
+    rememberGuestName(data);
   }
   const changed = result !== cleanName;
   state.nickname = result;
@@ -1779,12 +1831,24 @@ async function applySession(session, nicknameHint = '', loginNicknameHint = '') 
     updateIdentityUI();
     return;
   }
-  const { data: profile, error } = await supabase.from('roomchat_profiles')
-    .select('id,nickname,login_nickname,is_verified').eq('id', state.user.id).maybeSingle();
-  if (error || !profile) {
+  let profile = null;
+  let error = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    ({ data: profile, error } = await supabase.from('roomchat_profiles')
+      .select('id,nickname,login_nickname,is_verified').eq('id', state.user.id).maybeSingle());
+    if (!error) break;
+    await new Promise((resolve) => window.setTimeout(resolve, 600 * (attempt + 1)));
+  }
+  if (!error && !profile) {
     await supabase.auth.signOut();
     state.user = null;
     throw new Error('계정 프로필을 찾을 수 없습니다.');
+  }
+  // A temporary network error must not sign the user out; refreshIdentity fills it in later.
+  if (error) {
+    const fallback = state.user.user_metadata?.nickname || '';
+    profile = { nickname: fallback, login_nickname: fallback, is_verified: false };
+    window.setTimeout(refreshIdentity, 5000);
   }
   state.nickname = nicknameHint || profile.nickname;
   state.loginNickname = loginNicknameHint || profile.login_nickname || profile.nickname;
@@ -1965,12 +2029,19 @@ function chooseMention(name) {
   ui.messageInput.style.height = `${Math.min(ui.messageInput.scrollHeight, 150)}px`;
   closeMentionPopup();
 }
+function usesTouchKeyboard() { return window.matchMedia('(hover: none) and (pointer: coarse)').matches; }
 async function sendMessage(event) {
   event?.preventDefault();
+  if (state.sending) return;
   if (isGuideRoom(state.room)) return showToast('안내 채널에서는 메시지를 보낼 수 없어요.');
   if (!state.nickname) { showNicknameDialog(); return; }
   if (!state.room) return showToast('먼저 채널을 선택해 주세요.');
-  const typedContent = ui.messageInput.value.trim();
+  // Snapshot everything: the user can keep typing or switch rooms while this runs.
+  const room = state.room;
+  const rawInput = ui.messageInput.value;
+  const replyTarget = state.replyTarget;
+  const attachmentKind = state.attachmentKind;
+  const typedContent = rawInput.trim();
   const roomAiMatch = !state.pendingSound && !state.attachment ? typedContent.match(/^@AI\s+([\s\S]+)$/iu) : null;
   const roomAiPrompt = roomAiMatch?.[1]?.trim() || '';
   if (!state.pendingSound && !state.attachment && /^@AI\s*$/iu.test(typedContent)) {
@@ -1993,6 +2064,7 @@ async function sendMessage(event) {
   }
   const image = state.attachment;
   if (!content && !image) return;
+  state.sending = true;
   ui.send.disabled = true;
   ui.send.classList.add('sending');
   let imagePath = null;
@@ -2001,39 +2073,50 @@ async function sendMessage(event) {
       const extensionFromName = String(image.name || '').split('.').pop()?.toLowerCase() || '';
       const mimeByExtension = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
       const mimeType = image.type || mimeByExtension[extensionFromName] || '';
-      const isVideo = state.attachmentKind === 'video';
+      const isVideo = attachmentKind === 'video';
       const imageExtensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
       const videoExtensions = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
       const extension = (isVideo ? videoExtensions : imageExtensions)[mimeType];
       const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
       if (!extension || image.size > maxBytes) throw new Error(isVideo ? 'MP4, WebM, MOV 동영상은 500MB 이하로 선택해 주세요.' : '이미지 파일 형식 또는 크기를 확인해 주세요.');
-      imagePath = `${state.room.id}/${crypto.randomUUID()}.${extension}`;
+      imagePath = `${room.id}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from('chat-images').upload(imagePath, image, {
         contentType: mimeType, cacheControl: '3600', upsert: false,
       });
       if (uploadError) throw uploadError;
     }
     const postArgs = {
-      p_room_id: state.room.id,
+      p_room_id: room.id,
       p_content: content || null,
       p_image_path: imagePath,
       p_guest_session_id: state.user ? null : guestSessionId,
       p_guest_token: state.user ? null : guestToken,
     };
     const { data, error } = await supabase.rpc(
-      state.replyTarget ? 'roomchat_post_reply' : 'roomchat_post_message',
-      state.replyTarget ? { ...postArgs, p_reply_to: state.replyTarget.id } : postArgs,
+      replyTarget ? 'roomchat_post_reply' : 'roomchat_post_message',
+      replyTarget ? { ...postArgs, p_reply_to: replyTarget.id } : postArgs,
     );
     if (error) throw error;
     const inserted = normalizeRpcRow(data);
     if (inserted) addMessage(inserted);
     features?.sendSucceeded();
-    if (inserted && image && state.attachmentKind !== 'video') {
+    if (inserted && image && attachmentKind !== 'video') {
       try { await features?.attachExtras(inserted); }
       catch (extraError) { showToast(errorText(extraError, '추가 사진을 보내지 못했어요.')); }
     }
+    // Remove only what was actually sent; keep anything typed or picked meanwhile.
+    const current = ui.messageInput.value;
+    if (current.startsWith(rawInput)) ui.messageInput.value = current.slice(rawInput.length);
+    if (pendingSound && state.pendingSound === pendingSound) clearPendingSound();
+    if (replyTarget && state.replyTarget === replyTarget) clearReplyTarget();
+    if (image && state.attachment === image) clearAttachment();
+    ui.messageInput.style.height = 'auto';
+    ui.charCount.textContent = `${ui.messageInput.value.length} / 2000`;
+    state.sending = false;
+    ui.send.classList.remove('sending');
+    updateComposerAvailability();
     if (roomAiPrompt) {
-      const aiRoomId = state.room.id;
+      const aiRoomId = room.id;
       const startedAt = Date.now();
       setRoomAiStatus('pending', 'RoomChat AI에 질문 전달 중…', '채팅 메시지는 저장됐어요. AI 서버에 요청을 보내고 있어요.', aiRoomId);
       try {
@@ -2083,17 +2166,12 @@ async function sendMessage(event) {
         showToast(detail);
       }
     }
-    ui.messageInput.value = '';
-    clearPendingSound();
-    clearReplyTarget();
-    ui.messageInput.style.height = 'auto';
-    ui.charCount.textContent = '0 / 2000';
-    clearAttachment();
   } catch (error) {
     if (imagePath) await supabase.storage.from('chat-images').remove([imagePath]).catch(() => {});
     features?.sendFailed();
     showToast(errorText(error, '전송하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.'));
   } finally {
+    state.sending = false;
     ui.send.classList.remove('sending');
     updateComposerAvailability();
     ui.messageInput.focus();
@@ -2976,7 +3054,8 @@ function openAdminPanel() {
   refreshAdminPanelData();
 }
 async function refreshIdentity() {
-  if (!state.nickname) return;
+  if (!state.nickname && !state.user && !savedGuestName()) return;
+  const oldName = state.nickname;
   let newName = state.nickname;
   if (state.user) {
     const { data } = await supabase.from('roomchat_profiles').select('nickname,login_nickname,is_verified')
@@ -2987,15 +3066,12 @@ async function refreshIdentity() {
       state.isVerified = Boolean(data.is_verified);
     }
   } else {
-    const { data, error } = await supabase.rpc('roomchat_refresh_guest', {
-      p_guest_session_id: guestSessionId, p_guest_token: guestToken,
-    });
-    if (!error && data) newName = data;
+    try { newName = await restoreGuest() || newName; } catch { /* keep the current name and retry later */ }
   }
   if (newName !== state.nickname) {
     state.nickname = newName;
     updateIdentityUI();
-    showToast(`관리자 조치로 닉네임이 “${newName}”으로 변경됐어요.`);
+    if (oldName) showToast(`닉네임이 “${newName}”으로 변경됐어요.`);
   } else if (state.roomChannel) {
     await state.roomChannel.track(presencePayload()).catch(() => {});
   }
@@ -3290,7 +3366,8 @@ function setupEvents() {
       if (event.key === 'Escape') { closeMentionPopup(); return; }
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); chooseMention(mentionItems[mentionActiveIndex]); return; }
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); sendMessage(event); }
+    // Touch keyboards have no Shift+Enter, so Enter inserts a newline there.
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !usesTouchKeyboard()) { event.preventDefault(); sendMessage(event); }
   });
   ui.messageInput.addEventListener('click', updateMentionSuggestions);
   ui.messageInput.addEventListener('blur', () => window.setTimeout(closeMentionPopup, 120));
@@ -3387,21 +3464,16 @@ async function boot() {
   } catch (error) { console.warn('Could not restore account session'); }
   if (state.user && state.pendingAdminInvite) clearAdminInvite();
   if (!state.user) {
-    let guestName = null;
-    let guestError = null;
-    try {
-      const result = await withStartupTimeout(supabase.rpc('roomchat_refresh_guest', {
-        p_guest_session_id: guestSessionId, p_guest_token: guestToken,
-      }), 'Guest session refresh', 4000);
-      guestName = result.data;
-      guestError = result.error;
-    } catch (error) {
-      console.warn('Guest refresh delayed; continuing room startup:', error);
-    }
-    if (!guestError && guestName) {
-      state.nickname = guestName;
+    const restore = restoreGuest().then((name) => {
+      if (!name || state.user) return;
+      state.nickname = name;
       updateIdentityUI();
-    }
+      // Arrived after startup gave up waiting: close the prompt and join the room.
+      if (ui.nicknameDialog.open) ui.nicknameDialog.close();
+      if (state.room && !state.roomChannel) subscribeCurrentRoom(state.roomRequest);
+    }).catch((error) => console.warn('Guest session was not restored:', error));
+    try { await withStartupTimeout(restore, 'Guest session refresh', 4000); }
+    catch (error) { console.warn('Guest refresh delayed; continuing room startup:', error); }
   }
   try {
     window.__roomchatRouting = true;

@@ -120,13 +120,18 @@ export function initFeatures(ctx) {
     if (!state.nickname || !state.room) return showToast('닉네임과 채널을 먼저 선택해 주세요.');
     const question = el('input', { className: 'text-field', placeholder: '질문', maxLength: 200 });
     const options = [1, 2, 3, 4].map((n) => el('input', { className: 'text-field', placeholder: `선택지 ${n}${n > 2 ? ' (선택)' : ''}`, maxLength: 60 }));
+    let posting = false;
     const dialog = sheet('투표 만들기', question, ...options, button('올리기', () => guard(async () => {
+      if (posting) return;
+      posting = true;
+      try {
       const data = unwrap(await supabase.rpc('roomchat_create_poll', {
         p_room_id: state.room.id, p_question: question.value, p_options: options.map((o) => o.value), ...guestArgs(),
       }));
       dialog.close();
       ctx.addMessage(Array.isArray(data) ? data[0] : data);
       await loadPolls();
+      } finally { posting = false; }
     }), 'primary-button'));
   }
 

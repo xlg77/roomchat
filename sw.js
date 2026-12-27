@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roomchat-mobile-pwa-v11-platform-parity';
+const CACHE_NAME = 'roomchat-mobile-pwa-v12-bugfix';
 const APP_SHELL = [
   '/roomchat/',
   '/roomchat/index.html',
