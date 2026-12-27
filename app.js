@@ -195,6 +195,56 @@ mobileSearchOptionsButton.addEventListener('click', () => {
 });
 ui.messageSearch?.parentElement?.append(mobileSearchOptionsButton);
 
+// Phones hide the sidebar, so room search and favorites are offered here.
+const roomBrowserButton = document.createElement('button');
+roomBrowserButton.type = 'button';
+roomBrowserButton.className = 'header-tool mobile-only-tool';
+roomBrowserButton.textContent = '방 찾기';
+roomBrowserButton.addEventListener('click', openRoomBrowser);
+ui.messageSearch?.parentElement?.append(roomBrowserButton);
+function openRoomBrowser() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal rcx-dialog';
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  const title = document.createElement('h2');
+  title.textContent = '방 찾기';
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'text-field';
+  search.placeholder = '방 이름 검색';
+  search.setAttribute('aria-label', '방 이름 검색');
+  const list = document.createElement('div');
+  const button = (text, className, onClick) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = className;
+    node.textContent = text;
+    node.addEventListener('click', onClick);
+    return node;
+  };
+  const paint = () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    list.replaceChildren(...sortedRooms().filter((room) => !query || room.name.toLocaleLowerCase().includes(query)).map((room) => {
+      const row = document.createElement('div');
+      row.className = 'rcx-row';
+      const open = button(`${room.parent_id ? '↳ ' : ''}${room.name}`, 'secondary-button rcx-room-open', () => { dialog.close(); switchRoom(room); });
+      const favorite = roomFavorites.has(room.id);
+      const star = button(favorite ? '★' : '☆', 'secondary-button rcx-room-star', () => { toggleRoomFavorite(room); paint(); });
+      star.setAttribute('aria-label', `${room.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`);
+      row.append(open, star);
+      return row;
+    }));
+  };
+  search.addEventListener('input', paint);
+  card.append(title, search, list, button('닫기', 'secondary-button', () => dialog.close()));
+  dialog.append(card);
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  paint();
+  dialog.showModal();
+}
+
 let roomFavorites = new Set((() => { try { const value = JSON.parse(localStorage.getItem(ROOM_FAVORITES_KEY) || '[]'); return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []; } catch { return []; } })());
 const roomSearchInput = document.createElement('input');
 roomSearchInput.type = 'search';
@@ -3014,8 +3064,8 @@ function setupEvents() {
   });
   $('#new-room-button').addEventListener('click', () => openRoomDialog());
   ui.childRoomButton.addEventListener('click', () => { if (state.room && !state.room.parent_id) openRoomDialog(state.room.id); });
-  $('#rail-new-room')?.addEventListener('click', openRoomDialog);
-  $('#mobile-new-room-button').addEventListener('click', openRoomDialog);
+  $('#rail-new-room')?.addEventListener('click', () => openRoomDialog());
+  $('#mobile-new-room-button').addEventListener('click', () => openRoomDialog());
   $('#cancel-room').addEventListener('click', () => ui.roomDialog.close());
   ui.roomImageButton.addEventListener('click', () => ui.roomImageFile.click());
   ui.roomImageRemove.addEventListener('click', removeRoomImage);
